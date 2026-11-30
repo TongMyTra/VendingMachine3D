@@ -137,6 +137,7 @@ ctest --test-dir build --output-on-failure
 | **X** | X-Ray: ẩn vỏ, kính, bảng hiệu để xem kệ, lò xo, thanh đẩy, máng và đường rơi |
 | **C** | Camera quan sát bên ngoài ↔ POV, chuyển mượt và giữ vị trí POV |
 | **V** | Bật/tắt camera điện ảnh khi nhả hàng; cận cảnh cơ cấu rồi theo sản phẩm, trở về POV sau cảnh |
+| **N** | Bật/tắt chế độ Ban Đêm (Night Mode): Bầu trời sao đêm huyền ảo, ánh trăng bạc và làm nổi bật đèn LED khoang máy |
 | **R** | Quan sát đồ uống đang cầm: kéo chuột trái xoay 360°, nghiêng; cuộn để zoom |
 | **R / ESC** | Thoát quan sát đồ uống |
 | **E**, nhìn xuống khay | Nhận đồ uống vào tay nếu ở đủ gần và tay chưa có đồ |

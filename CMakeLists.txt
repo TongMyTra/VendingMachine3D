@@ -94,6 +94,10 @@ target_link_libraries(VendingMachine3D PRIVATE
 target_compile_definitions(VendingMachine3D PRIVATE
     VM3D_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
 )
+set_target_properties(VendingMachine3D PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    OUTPUT_NAME "VendingMachine3D_v3"
+)
 
 if(APPLE)
     target_link_libraries(VendingMachine3D PRIVATE "-framework AudioToolbox")

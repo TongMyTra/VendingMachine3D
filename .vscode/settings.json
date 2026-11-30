@@ -1,0 +1,11 @@
+{
+  "cmake.cmakePath": "C:/msys64/ucrt64/bin/cmake.exe",
+  "cmake.sourceDirectory": "${workspaceFolder}",
+  "cmake.buildDirectory": "${workspaceFolder}/build",
+  "cmake.configureSettings": {
+    "Python_EXECUTABLE": "${workspaceFolder}/.venv/bin/python.exe"
+  },
+  "cmake.environment": {
+    "PATH": "C:/msys64/ucrt64/bin;${workspaceFolder}/.venv/bin;${env:PATH}"
+  }
+}
