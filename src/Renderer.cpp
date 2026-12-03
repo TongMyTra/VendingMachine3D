@@ -589,8 +589,6 @@ void Renderer::render(const VendingMachine& machine, const Animation& animation,
     const glm::vec3 deepMint{0.20f, 0.43f, 0.36f};
 
     drawEnvironment(viewProjection);
-        // Render water tank (emissive) – will be bright when night mode
-        drawWaterTank(viewProjection);
 
     // Layered contact shadows keep the cabinet grounded without a hard dark disk.
     if (!reflectionPass_) {
@@ -1715,25 +1713,6 @@ void Renderer::drawLectureBlocks(const glm::mat4& vp) {
         drawText(vp, side < 0 ? "GIANG DUONG A" : "GIANG DUONG B", {0, 14.25f, 2.20f}, 0.28f, {0.29f, 0.42f, 0.42f});
     }
     parentTransform_ = previous;
-}
-
-
-
-// -----------------------------------------------------
-// Water tank rendering (emissive, bright at night)
-// -----------------------------------------------------
-void Renderer::drawWaterTank(const glm::mat4& vp) {
-    // Ensure texture sampling is disabled for pure color + emissive water tank
-    const bool prevUseTexture = useTexture_;
-    useTexture_ = false;
-    const glm::vec3 waterColor = glm::vec3(1.0f, 1.0f, 1.0f); // màu trắng để kiểm tra
-    const float emissive = nightMode_ ? 10.0f : 0.0f; // bật chỉ khi ở chế độ đêm
-    // Đặt cao hơn để không bị chồng lên sàn
-    drawBox(vp, {0.0f, 1.5f, 0.0f}, {0.8f, 1.0f, 0.6f}, waterColor, emissive);
-
-    // Hình hộp đại diện cho bồn nước (đặt ở vị trí trung tâm, cao 1.0, rộng 0.8, sâu 0.6)
-    drawBox(vp, {0.0f, 0.0f, 0.0f}, {0.8f, 1.0f, 0.6f}, waterColor, emissive);
-    useTexture_ = prevUseTexture;
 }
 
 

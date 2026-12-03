@@ -33,7 +33,6 @@ private:
     void drawFountain(const glm::mat4& vp);
     void drawLectureBlocks(const glm::mat4& vp);
     void drawStudents(const glm::mat4& vp);
-    void drawWaterTank(const glm::mat4& vp);
     void drawHand(const glm::mat4& vp, bool pointing, bool gripping);
     float sceneTime_{};
     void ensureReflectionTarget(int width, int height);
