@@ -1717,9 +1717,7 @@ void Renderer::drawLectureBlocks(const glm::mat4& vp) {
     parentTransform_ = previous;
 }
 
-void Renderer::drawStudents(const glm::mat4& vp) {
-    // Existing student drawing code ...
-}
+
 
 // -----------------------------------------------------
 // Water tank rendering (emissive, bright at night)
