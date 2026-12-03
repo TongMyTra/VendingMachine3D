@@ -9,7 +9,7 @@ struct Pose { glm::vec3 position; float heading; float gait; };
 inline Pose sample(int index, float time) {
     // One pair circles the courtyard; the other stays on the far side of the fountain plaza.
     const float direction = index % 2 ? -1.0f : 1.0f;
-    const float angle = index * 2.399963f + time * 0.34f * direction;
+    const float angle = index * 2.399963f + time * 0.45f * direction;
     const bool farSideLane = index % 2 == 0;
     const float centerX = farSideLane ? 11.2f : -2.0f;
     const float centerZ = farSideLane ? 6.0f : -8.0f;

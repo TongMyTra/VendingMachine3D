@@ -2,3 +2,4 @@ build/
 .venv/
 .DS_Store
 /imgui.ini
+build-win/

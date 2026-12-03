@@ -152,9 +152,35 @@ Renderer::Renderer(const std::string& shaderDirectory) {
     mvpLocation_ = glGetUniformLocation(program_, "uMVP");
     modelLocation_ = glGetUniformLocation(program_, "uModel");
     colorLocation_ = glGetUniformLocation(program_, "uColor");
-    lightLocation_ = glGetUniformLocation(program_, "uLightPosition");
     opacityLocation_ = glGetUniformLocation(program_, "uOpacity");
     emissiveLocation_ = glGetUniformLocation(program_, "uEmissive");
+    nightLocation_ = glGetUniformLocation(program_, "uNight");
+
+    // Multiple Light Locations
+    dirLightLoc_.direction = glGetUniformLocation(program_, "uDirLight.direction");
+    dirLightLoc_.ambient = glGetUniformLocation(program_, "uDirLight.ambient");
+    dirLightLoc_.diffuse = glGetUniformLocation(program_, "uDirLight.diffuse");
+    dirLightLoc_.specular = glGetUniformLocation(program_, "uDirLight.specular");
+
+    pointLightLoc_.position = glGetUniformLocation(program_, "uPointLight.position");
+    pointLightLoc_.ambient = glGetUniformLocation(program_, "uPointLight.ambient");
+    pointLightLoc_.diffuse = glGetUniformLocation(program_, "uPointLight.diffuse");
+    pointLightLoc_.specular = glGetUniformLocation(program_, "uPointLight.specular");
+    pointLightLoc_.constant = glGetUniformLocation(program_, "uPointLight.constant");
+    pointLightLoc_.linear = glGetUniformLocation(program_, "uPointLight.linear");
+    pointLightLoc_.quadratic = glGetUniformLocation(program_, "uPointLight.quadratic");
+
+    spotLightLoc_.position = glGetUniformLocation(program_, "uSpotLight.position");
+    spotLightLoc_.direction = glGetUniformLocation(program_, "uSpotLight.direction");
+    spotLightLoc_.ambient = glGetUniformLocation(program_, "uSpotLight.ambient");
+    spotLightLoc_.diffuse = glGetUniformLocation(program_, "uSpotLight.diffuse");
+    spotLightLoc_.specular = glGetUniformLocation(program_, "uSpotLight.specular");
+    spotLightLoc_.constant = glGetUniformLocation(program_, "uSpotLight.constant");
+    spotLightLoc_.linear = glGetUniformLocation(program_, "uSpotLight.linear");
+    spotLightLoc_.quadratic = glGetUniformLocation(program_, "uSpotLight.quadratic");
+    spotLightLoc_.cutOff = glGetUniformLocation(program_, "uSpotLight.cutOff");
+    spotLightLoc_.outerCutOff = glGetUniformLocation(program_, "uSpotLight.outerCutOff");
+    spotLightLoc_.intensity = glGetUniformLocation(program_, "uSpotLight.intensity");
 
     std::vector<float> vertices;
     constexpr int triangleCorners[6] = {0, 1, 2, 0, 2, 3};
@@ -479,12 +505,14 @@ void Renderer::render(const VendingMachine& machine, const Animation& animation,
         glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFbo));
     }
     wireframe_ = options.wireframe;
+    nightMode_ = options.nightMode;
     glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
     const bool cutaway = options.xray || (options.cinematic &&
         (animation.active() || (camera.presentationActive() && !camera.external())));
     glViewport(0, 0, width, height);
     glEnable(GL_DEPTH_TEST);
-    glClearColor(0.73f, 0.85f, 0.94f, 1.0f);
+    const auto clearColor = nightMode_ ? glm::vec3(0.015f, 0.025f, 0.055f) : glm::vec3(0.73f, 0.85f, 0.94f);
+    glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     glm::mat4 reflection(1.0f);
@@ -503,7 +531,54 @@ void Renderer::render(const VendingMachine& machine, const Animation& animation,
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, reflectionPass_ || !reflectionTexture_ ? productTextures_[0] : reflectionTexture_);
     glActiveTexture(GL_TEXTURE0);
-    glUniform3f(lightLocation_, -9.0f, 14.0f, 8.0f);
+
+    glUniform1i(nightLocation_, options.nightMode ? 1 : 0);
+    const bool night = options.nightMode;
+
+    // 1. Directional Light: Ban ngày vs Ánh trăng ban đêm
+    if (night) {
+        glUniform3f(dirLightLoc_.direction, -0.25f, -1.0f, -0.4f);
+        glUniform3f(dirLightLoc_.ambient, 0.06f, 0.08f, 0.14f);
+        glUniform3f(dirLightLoc_.diffuse, 0.14f, 0.18f, 0.26f);
+        glUniform3f(dirLightLoc_.specular, 0.20f, 0.22f, 0.30f);
+    } else {
+        glUniform3f(dirLightLoc_.direction, -0.4f, -1.0f, -0.6f);
+        glUniform3f(dirLightLoc_.ambient, 0.35f, 0.38f, 0.40f);
+        glUniform3f(dirLightLoc_.diffuse, 0.55f, 0.55f, 0.52f);
+        glUniform3f(dirLightLoc_.specular, 0.30f, 0.30f, 0.30f);
+    }
+
+    // 2. Point Light: Đèn LED chiếu sáng bồn nước (đặt cao trên bồn)
+    glUniform3f(pointLightLoc_.position, 0.0f, 4.5f, 0.0f);
+    glUniform3f(pointLightLoc_.ambient, 0.12f, 0.15f, 0.18f);
+    if (night) {
+        glUniform3f(pointLightLoc_.diffuse, 2.20f, 2.30f, 2.40f);
+        glUniform3f(pointLightLoc_.specular, 2.00f, 2.00f, 2.00f);
+        glUniform1f(pointLightLoc_.constant, 1.0f);
+        glUniform1f(pointLightLoc_.linear, 0.08f);
+        glUniform1f(pointLightLoc_.quadratic, 0.04f);
+    } else {
+        glUniform3f(pointLightLoc_.diffuse, 0.85f, 0.95f, 1.00f);
+        glUniform3f(pointLightLoc_.specular, 0.80f, 0.80f, 0.80f);
+        glUniform1f(pointLightLoc_.constant, 1.0f);
+        glUniform1f(pointLightLoc_.linear, 0.14f);
+        glUniform1f(pointLightLoc_.quadratic, 0.07f);
+    }
+
+    // 3. Spot Light: Đèn chiếu rọi hắt vào khay lấy hàng (bừng sáng khi sản phẩm rơi xuống)
+    const bool trayActive = animation.active() || animation.delivered();
+    const float spotIntensity = night ? (trayActive ? 2.2f : 0.40f) : (trayActive ? 1.7f : 0.25f);
+    glUniform3f(spotLightLoc_.position, -0.43f, 1.25f, 0.90f);
+    glUniform3f(spotLightLoc_.direction, 0.0f, -0.95f, -0.31f);
+    glUniform3f(spotLightLoc_.ambient, 0.0f, 0.0f, 0.0f);
+    glUniform3f(spotLightLoc_.diffuse, 1.00f, 0.92f, 0.75f);
+    glUniform3f(spotLightLoc_.specular, 0.80f, 0.80f, 0.70f);
+    glUniform1f(spotLightLoc_.constant, 1.0f);
+    glUniform1f(spotLightLoc_.linear, 0.22f);
+    glUniform1f(spotLightLoc_.quadratic, 0.20f);
+    glUniform1f(spotLightLoc_.cutOff, std::cos(glm::radians(22.0f)));
+    glUniform1f(spotLightLoc_.outerCutOff, std::cos(glm::radians(34.0f)));
+    glUniform1f(spotLightLoc_.intensity, spotIntensity);
     const auto eye = camera.position();
     glUniform3fv(cameraLocation_, 1, &eye[0]);
     glBindVertexArray(vao_);
@@ -514,6 +589,7 @@ void Renderer::render(const VendingMachine& machine, const Animation& animation,
     const glm::vec3 deepMint{0.20f, 0.43f, 0.36f};
 
     drawEnvironment(viewProjection);
+
     // Layered contact shadows keep the cabinet grounded without a hard dark disk.
     if (!reflectionPass_) {
         glEnable(GL_BLEND);
@@ -1211,6 +1287,80 @@ void Renderer::drawEnvironment(const glm::mat4& vp) {
             drawBox(vp, {x, 1.48f + slat * 0.18f, -0.50f}, {4.7f, 0.12f, 0.14f}, oak);
         }
         for (float dx : {-1.7f, 1.7f}) drawBox(vp, {x + dx, 0.48f, 0.0f}, {0.13f, 1.1f, 0.7f}, metal);
+
+        // ---- Cột đèn bên ghế ngồi (chỉ sáng ban đêm) ----
+        // Trụ đèn đứng phía sau lưng ghế (z âm = phía tòa nhà)
+        parentTransform_ = initial;
+        const glm::vec3 pole{x, 0.0f, -1.4f};  // phía sau lưng ghế
+        // Thân trụ sơn đen
+        drawMesh(vp, pole + glm::vec3(0, 2.0f, 0), {0.08f, 4.0f, 0.08f},
+                 {0.22f, 0.24f, 0.26f}, 0, 36);
+        // Cánh tay đèn nằm ngang chìa về phía ghế (+z)
+        drawMesh(vp, pole + glm::vec3(0, 4.05f, 0.3f), {0.07f, 0.07f, 0.6f},
+                 {0.22f, 0.24f, 0.26f}, 0, 36);
+        // Chóa đèn hướng xuống (đầu cánh tay)
+        drawMesh(vp, pole + glm::vec3(0, 3.95f, 0.55f), {0.40f, 0.14f, 0.40f},
+                 {0.26f, 0.28f, 0.30f}, cylinderFirst_, cylinderCount_);
+
+        // Đèn 2 cột đang TẮT: chỉ vẽ bóng đèn dạng kính mờ, không phát sáng.
+        // Đổi benchLampsOn = true để bật lại.
+        constexpr bool benchLampsOn = false;
+        if (!benchLampsOn) {
+            drawMesh(vp, pole + glm::vec3(0, 3.84f, 0.55f), {0.28f, 0.13f, 0.28f},
+                     {0.55f, 0.56f, 0.54f}, cylinderFirst_, cylinderCount_);
+        }
+        if (benchLampsOn) {
+            // Cường độ sáng: đêm rất mạnh, ngày vừa
+            const float I = nightMode_ ? 1.0f : 0.55f;
+
+            // === Bóng đèn lõi — sáng rực ===
+            drawMesh(vp, pole + glm::vec3(0, 3.84f, 0.55f), {0.28f, 0.13f, 0.28f},
+                     {1.0f, 0.95f, 0.70f},
+                     cylinderFirst_, cylinderCount_, 1.0f, 2.5f);
+
+            glEnable(GL_BLEND);
+            // *** ADDITIVE BLENDING — cộng sáng lên nền, giống đèn thật ***
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+            glDepthMask(GL_FALSE);
+
+            // === Hào quang tầng 1: gần bóng, sáng đậm ===
+            drawMesh(vp, pole + glm::vec3(0, 3.84f, 0.55f), {1.6f, 0.9f, 1.6f},
+                     {1.0f, 0.90f, 0.50f}, cylinderFirst_, cylinderCount_,
+                     0.35f * I, 1.0f);
+            // === Hào quang tầng 2: lớn hơn ===
+            drawMesh(vp, pole + glm::vec3(0, 3.84f, 0.55f), {3.0f, 1.4f, 3.0f},
+                     {1.0f, 0.80f, 0.40f}, cylinderFirst_, cylinderCount_,
+                     0.15f * I, 1.0f);
+            // === Hào quang tầng 3: lan tỏa xa ===
+            drawMesh(vp, pole + glm::vec3(0, 3.84f, 0.55f), {5.0f, 2.2f, 5.0f},
+                     {1.0f, 0.72f, 0.30f}, cylinderFirst_, cylinderCount_,
+                     0.06f * I, 1.0f);
+
+            // === Nón sáng chiếu xuống ===
+            drawMesh(vp, pole + glm::vec3(0, 3.0f, 0.55f), {1.4f, 2.0f, 1.4f},
+                     {1.0f, 0.92f, 0.55f}, cylinderFirst_, cylinderCount_,
+                     0.28f * I, 1.0f);
+            drawMesh(vp, pole + glm::vec3(0, 2.0f, 0.55f), {2.8f, 3.8f, 2.8f},
+                     {1.0f, 0.85f, 0.45f}, cylinderFirst_, cylinderCount_,
+                     0.14f * I, 1.0f);
+            drawMesh(vp, pole + glm::vec3(0, 1.0f, 0.55f), {4.5f, 5.8f, 4.5f},
+                     {1.0f, 0.78f, 0.35f}, cylinderFirst_, cylinderCount_,
+                     0.06f * I, 1.0f);
+
+            // === Vệt sáng trên sàn (light pool) ===
+            drawMesh(vp, pole + glm::vec3(0, 0.04f, 0.55f), {3.5f, 0.05f, 3.5f},
+                     {1.0f, 0.90f, 0.55f}, cylinderFirst_, cylinderCount_,
+                     0.40f * I, 1.0f);
+            drawMesh(vp, pole + glm::vec3(0, 0.03f, 0.55f), {5.5f, 0.05f, 5.5f},
+                     {1.0f, 0.82f, 0.42f}, cylinderFirst_, cylinderCount_,
+                     0.18f * I, 1.0f);
+            drawMesh(vp, pole + glm::vec3(0, 0.02f, 0.55f), {8.0f, 0.05f, 8.0f},
+                     {1.0f, 0.75f, 0.35f}, cylinderFirst_, cylinderCount_,
+                     0.06f * I, 1.0f);
+
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
+        }
     }
     parentTransform_ = initial;
 }
@@ -1218,56 +1368,162 @@ void Renderer::drawEnvironment(const glm::mat4& vp) {
 void Renderer::drawCampusArchitecture(const glm::mat4& vp) {
     const auto previous = parentTransform_;
     parentTransform_ = CampusLayout::campusToStation();
-    auto box = [&](glm::vec3 position, glm::vec3 size, glm::vec3 color) {
-        drawMesh(vp, position, size, color, 0, 36);
+    auto box = [&](glm::vec3 position, glm::vec3 size, glm::vec3 color, float emissive = 0.0f) {
+        drawMesh(vp, position, size, color, 0, 36, 1.0f, emissive);
     };
-    const glm::vec3 wall{0.87f, 0.89f, 0.85f};
-    const glm::vec3 frame{0.43f, 0.56f, 0.59f};
-    const glm::vec3 glass{0.22f, 0.47f, 0.64f};
-    const glm::vec3 stone{0.56f, 0.64f, 0.61f};
-    // The school stands behind the courtyard. The vending area is completely outside its canopy.
+    // Màu sắc tường/khung/kính sẽ tối hơn vào ban đêm
+    const float wallBright = nightMode_ ? 0.35f : 1.0f;
+    const glm::vec3 wall{0.87f * wallBright, 0.89f * wallBright, 0.85f * wallBright};
+    const glm::vec3 frame{0.43f * wallBright, 0.56f * wallBright, 0.59f * wallBright};
+    const glm::vec3 glass{0.22f * wallBright, 0.47f * wallBright, 0.64f * wallBright};
+    const glm::vec3 stone{0.56f * wallBright, 0.64f * wallBright, 0.61f * wallBright};
+
+    // Hàm tạo ánh sáng cửa sổ ngẫu nhiên theo vị trí (không thay đổi theo thời gian)
+    auto windowEmissive = [&](float x, float y, float building) -> float {
+        if (!nightMode_) return 0.0f;
+        // Hash ngẫu nhiên từ vị trí để quyết định phòng có đèn hay không
+        float h = std::fmod(std::abs(x * 7.3f + y * 13.1f + building * 31.7f), 1.0f);
+        return h > 0.38f ? 0.85f : 0.0f; // ~62% số phòng có đèn
+    };
+    auto windowColor = [&](float x, float y, float building) -> glm::vec3 {
+        float h = std::fmod(std::abs(x * 7.3f + y * 13.1f + building * 31.7f), 1.0f);
+        // Màu đèn: vàng ấm (đèn học) hoặc trắng (đèn LED)
+        return h > 0.65f ? glm::vec3(1.0f, 0.95f, 0.70f) : glm::vec3(0.90f, 0.95f, 1.0f);
+    };
+
     for (float x : {-16.0f, 16.0f}) {
         box({x, 8.4f, -27.0f}, {18.2f, 17.0f, 3.8f}, wall);
-        box({x, 16.9f, -27.0f}, {18.7f, 0.17f, 4.1f}, {0.77f, 0.37f, 0.34f});
-        // Panel joints and staggered blue windows echo the reference building.
+        box({x, 16.9f, -27.0f}, {18.7f, 0.17f, 4.1f}, {0.77f * wallBright, 0.37f * wallBright, 0.34f * wallBright});
         for (int column = 0; column < 6; ++column) {
             const float px = x - 7.5f + column * 3.0f;
-            box({px, 8.5f, -25.07f}, {0.035f, 16.6f, 0.025f}, {0.72f, 0.77f, 0.75f});
+            box({px, 8.5f, -25.07f}, {0.035f, 16.6f, 0.025f}, {0.72f * wallBright, 0.77f * wallBright, 0.75f * wallBright});
             for (int floor = 0; floor < 3; ++floor) {
-                const float y = 2.9f + floor * 5.0f;
-                box({px + 1.2f, y, -24.99f}, {1.45f, 2.25f, 0.08f}, frame);
-                box({px + 1.2f, y, -24.93f}, {1.25f, 2.04f, 0.035f}, glass);
-                box({px + 1.2f, y, -24.89f}, {0.035f, 2.04f, 0.02f}, {0.74f, 0.83f, 0.82f});
+                const float py = 2.9f + floor * 5.0f;
+                const float ew = windowEmissive(px, py, x);
+                const glm::vec3 wc = windowColor(px, py, x);
+                box({px + 1.2f, py, -24.99f}, {1.45f, 2.25f, 0.08f}, frame);
+                // Kính cửa sổ: phát sáng vàng/trắng ban đêm nếu có đèn
+                box({px + 1.2f, py, -24.93f}, {1.25f, 2.04f, 0.035f}, nightMode_ && ew > 0.0f ? wc : glass, ew);
+                box({px + 1.2f, py, -24.89f}, {0.035f, 2.04f, 0.02f}, {0.74f * wallBright, 0.83f * wallBright, 0.82f * wallBright});
             }
         }
         for (float y : {0.8f, 5.8f, 10.8f, 15.8f})
-            box({x, y, -25.04f}, {18.1f, 0.04f, 0.025f}, {0.72f, 0.77f, 0.75f});
+            box({x, y, -25.04f}, {18.1f, 0.04f, 0.025f}, {0.72f * wallBright, 0.77f * wallBright, 0.75f * wallBright});
     }
     box({0, 10.1f, -28}, {14, 20.4f, 3.2f}, frame);
     box({0, 15.2f, -26.30f}, {13.5f, 8.9f, 0.12f}, glass);
-    box({0, 20.5f, -27.7f}, {14.3f, 0.23f, 3.8f}, {0.92f, 0.75f, 0.36f});
+    box({0, 20.5f, -27.7f}, {14.3f, 0.23f, 3.8f}, {0.92f * wallBright, 0.75f * wallBright, 0.36f * wallBright});
     for (int column = 0; column < 6; ++column)
-        box({-6.6f + column * 2.65f, 15.2f, -26.19f}, {0.065f, 8.8f, 0.05f}, {0.65f, 0.78f, 0.80f});
+        box({-6.6f + column * 2.65f, 15.2f, -26.19f}, {0.065f, 8.8f, 0.05f}, {0.65f * wallBright, 0.78f * wallBright, 0.80f * wallBright});
     for (float y : {12.0f, 14.8f, 17.6f, 19.5f})
-        box({0, y, -26.19f}, {13.5f, 0.065f, 0.05f}, {0.65f, 0.78f, 0.80f});
+        box({0, y, -26.19f}, {13.5f, 0.065f, 0.05f}, {0.65f * wallBright, 0.78f * wallBright, 0.80f * wallBright});
+    // Mặt kính tòa chính phát sáng nhẹ ban đêm
+    if (nightMode_) {
+        box({0, 15.2f, -26.26f}, {13.5f, 8.9f, 0.06f}, {0.95f, 0.92f, 0.78f}, 0.55f);
+    }
     drawText(vp, "V", {-1.2f, 14.9f, -26.03f}, 1.65f, {0.90f, 0.25f, 0.19f});
     drawText(vp, "K", {0, 14.9f, -26.03f}, 1.65f, {0.98f, 0.72f, 0.16f});
     drawText(vp, "U", {1.2f, 14.9f, -26.03f}, 1.65f, {0.25f, 0.30f, 0.66f});
-    // Entrance glass, columns and shaded vestibule exist only at the building itself.
-    box({0, 4.2f, -26.20f}, {12.5f, 7.7f, 0.10f}, {0.20f, 0.32f, 0.37f});
-    for (float x : {-5.8f, -2.1f, 2.1f, 5.8f})
-        box({x, 4.1f, -26.05f}, {0.10f, 7.4f, 0.09f}, {0.65f, 0.74f, 0.74f});
-    box({0, 4.6f, -26.04f}, {12.4f, 0.09f, 0.09f}, {0.65f, 0.74f, 0.74f});
+    box({0, 4.2f, -26.20f}, {12.5f, 7.7f, 0.10f}, {0.20f * wallBright, 0.32f * wallBright, 0.37f * wallBright});
+    for (float fx : {-5.8f, -2.1f, 2.1f, 5.8f})
+        box({fx, 4.1f, -26.05f}, {0.10f, 7.4f, 0.09f}, {0.65f * wallBright, 0.74f * wallBright, 0.74f * wallBright});
+    box({0, 4.6f, -26.04f}, {12.4f, 0.09f, 0.09f}, {0.65f * wallBright, 0.74f * wallBright, 0.74f * wallBright});
     box({0, 8.5f, -23.5f}, {18.5f, 0.38f, 6}, wall);
-    for (float x : {-7.3f, 7.3f}) box({x, 4.2f, -21.5f}, {0.42f, 8.5f, 0.42f}, frame);
-    box({0, 9.5f, -20.43f}, {18.6f, 1.8f, 0.18f}, {0.95f, 0.94f, 0.84f});
-    drawText(vp, "TRUONG DAI HOC CNTT - TT VIET HAN", {0, 9.85f, -20.30f}, 0.40f, {0.61f, 0.25f, 0.23f});
-    drawText(vp, "NHAN BAN - PHUNG SU - KHAI PHONG", {0, 9.17f, -20.30f}, 0.29f, {0.39f, 0.40f, 0.31f});
+    for (float fx : {-7.3f, 7.3f}) box({fx, 4.2f, -21.5f}, {0.42f, 8.5f, 0.42f}, frame);
+    // ---- Bảng hiệu trường ----
+    // Ban đêm: nền bảng sáng (emissive), chữ màu sáng hơn
+    {
+        const float signBoardEmissive = nightMode_ ? 0.55f : 0.0f;
+        // Nền bảng hiệu: ban đêm dùng màu kem sáng + emissive để chữ nổi rõ
+        const glm::vec3 signBg = nightMode_
+            ? glm::vec3(0.96f, 0.94f, 0.82f)                                            // kem sáng
+            : glm::vec3(0.95f * wallBright, 0.94f * wallBright, 0.84f * wallBright);    // ngày: theo wallBright
+        box({0, 9.5f, -20.43f}, {18.6f, 1.8f, 0.18f}, signBg, signBoardEmissive);
+
+        // Chữ: ban đêm dùng màu tươi sáng để đọc được rõ
+        const glm::vec3 textMain = nightMode_ ? glm::vec3(0.95f, 0.22f, 0.14f)  // đỏ tươi
+                                              : glm::vec3(0.61f, 0.25f, 0.23f); // đỏ nâu
+        const glm::vec3 textSub  = nightMode_ ? glm::vec3(0.15f, 0.22f, 0.60f)  // xanh đậm
+                                              : glm::vec3(0.39f, 0.40f, 0.31f); // xám olive
+        // Chữ nằm ở z=-20.30, trước nền (-20.43) nhưng SAU viền LED (-20.22)
+        drawText(vp, "TRUONG DAI HOC CNTT - TT VIET HAN", {0, 9.85f, -20.30f}, 0.40f, textMain);
+        drawText(vp, "NHAN BAN - PHUNG SU - KHAI PHONG",  {0, 9.17f, -20.30f}, 0.29f, textSub);
+    }
+
+    // ---- Dãy đèn LED viền bảng hiệu trường ----
+    {
+        // Nhấp nháy nhẹ theo thời gian (chỉ ban đêm)
+        const float flicker = nightMode_
+            ? (0.85f + 0.15f * std::sin(sceneTime_ * 3.1f) * std::sin(sceneTime_ * 1.7f))
+            : 0.0f;
+        const float ledEmissive = nightMode_ ? (1.2f * flicker) : 0.0f;
+        const glm::vec3 ledOn  = {1.0f * flicker, 0.55f * flicker, 0.08f * flicker}; // vàng-cam ấm
+        const glm::vec3 ledOff = {0.30f, 0.30f, 0.30f};  // xám (ban ngày)
+        const glm::vec3 ledCol = nightMode_ ? ledOn : ledOff;
+
+        // Viền LED nhô ra phía trước (z=-20.22) — TRƯỚC chữ (z=-20.30)
+        // Nhưng chỉ là các thanh mỏng ở mép, KHÔNG che trung tâm bảng
+        const float signZ = -20.22f;
+        const float signCY = 10.42f; // y cạnh trên bảng
+        const float signBY =  8.57f; // y cạnh dưới bảng
+        const float signLX = -9.35f; // x cạnh trái
+        const float signRX =  9.35f; // x cạnh phải
+
+        // Thanh trên / dưới / trái / phải
+        box({0,       signCY, signZ}, {18.75f, 0.085f, 0.085f}, ledCol, ledEmissive);
+        box({0,       signBY, signZ}, {18.75f, 0.085f, 0.085f}, ledCol, ledEmissive);
+        box({signLX,  9.5f,   signZ}, {0.085f, 1.95f,  0.085f}, ledCol, ledEmissive);
+        box({signRX,  9.5f,   signZ}, {0.085f, 1.95f,  0.085f}, ledCol, ledEmissive);
+
+        // Dãy bóng LED nhỏ — thanh trên
+        for (int i = 0; i < 13; ++i) {
+            const float bx = signLX + 0.75f + i * 1.4f;
+            box({bx, signCY + 0.09f, signZ}, {0.10f, 0.18f, 0.10f}, ledCol, ledEmissive);
+            if (nightMode_) {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glDepthMask(GL_FALSE);
+                drawMesh(vp, {bx, signCY + 0.09f, signZ}, {0.38f, 0.38f, 0.38f},
+                         {1.0f * flicker, 0.60f * flicker, 0.10f * flicker},
+                         sphereFirst_, sphereCount_, 0.07f, 0.0f);
+                glDepthMask(GL_TRUE);
+                glDisable(GL_BLEND);
+            }
+        }
+        // Dãy bóng LED nhỏ — thanh dưới
+        for (int i = 0; i < 13; ++i) {
+            const float bx = signLX + 0.75f + i * 1.4f;
+            box({bx, signBY - 0.09f, signZ}, {0.10f, 0.18f, 0.10f}, ledCol, ledEmissive);
+            if (nightMode_) {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glDepthMask(GL_FALSE);
+                drawMesh(vp, {bx, signBY - 0.09f, signZ}, {0.38f, 0.38f, 0.38f},
+                         {1.0f * flicker, 0.60f * flicker, 0.10f * flicker},
+                         sphereFirst_, sphereCount_, 0.07f, 0.0f);
+                glDepthMask(GL_TRUE);
+                glDisable(GL_BLEND);
+            }
+        }
+
+        // Hào quang toàn bảng: đặt SAU nền bảng (z=-20.50) → không che chữ
+        if (nightMode_) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+            drawMesh(vp, {0, 9.5f, -20.50f}, {20.0f, 2.8f, 0.1f},
+                     {1.0f * flicker, 0.50f * flicker, 0.05f * flicker},
+                     0, 36, 0.10f * flicker, 0.0f);
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
+        }
+    }
     for (int step = 0; step < 6; ++step) {
         const float top = -0.10f + (step + 1) * 0.22f;
         box({0, (top - 0.10f) * 0.5f, -18.7f - step * 0.65f}, {14.5f, top + 0.10f, 0.67f}, stone);
-        box({0, top + 0.01f, -18.7f - step * 0.65f}, {14.6f, 0.03f, 0.67f}, {0.72f, 0.77f, 0.71f});
+        box({0, top + 0.01f, -18.7f - step * 0.65f}, {14.6f, 0.03f, 0.67f}, {0.72f * wallBright, 0.77f * wallBright, 0.71f * wallBright});
     }
+
     parentTransform_ = previous;
 }
 
@@ -1376,6 +1632,7 @@ void Renderer::drawFountain(const glm::mat4& vp) {
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
+
     parentTransform_ = previous;
 }
 
@@ -1408,11 +1665,26 @@ void Renderer::drawHand(const glm::mat4& vp, bool pointing, bool gripping) {
 
 void Renderer::drawLectureBlocks(const glm::mat4& vp) {
     const auto previous = parentTransform_;
-    const glm::vec3 wall{0.90f, 0.89f, 0.81f};
-    const glm::vec3 cream{0.81f, 0.80f, 0.65f};
-    const glm::vec3 frame{0.58f, 0.65f, 0.65f};
-    const glm::vec3 glass{0.46f, 0.61f, 0.68f};
-    auto box = [&](glm::vec3 p, glm::vec3 size, glm::vec3 color) { drawMesh(vp, p, size, color, 0, 36); };
+    auto box = [&](glm::vec3 p, glm::vec3 size, glm::vec3 color, float emissive = 0.0f) {
+        drawMesh(vp, p, size, color, 0, 36, 1.0f, emissive);
+    };
+    const float wb = nightMode_ ? 0.32f : 1.0f;
+    const glm::vec3 wall{0.90f * wb, 0.89f * wb, 0.81f * wb};
+    const glm::vec3 cream{0.81f * wb, 0.80f * wb, 0.65f * wb};
+    const glm::vec3 frame{0.58f * wb, 0.65f * wb, 0.65f * wb};
+    const glm::vec3 glass{0.46f * wb, 0.61f * wb, 0.68f * wb};
+
+    // Hash hash to determine if window light is on
+    auto winLight = [&](float side, float bay, float floor_, float pane) -> float {
+        if (!nightMode_) return 0.0f;
+        float h = std::fmod(std::abs(side * 3.7f + bay * 11.3f + floor_ * 7.1f + pane * 17.9f), 1.0f);
+        return h > 0.30f ? 0.90f : 0.0f;
+    };
+    auto winColor = [&](float side, float bay, float floor_, float pane) -> glm::vec3 {
+        float h = std::fmod(std::abs(side * 3.7f + bay * 11.3f + floor_ * 7.1f + pane * 17.9f), 1.0f);
+        return h > 0.60f ? glm::vec3(1.0f, 0.93f, 0.68f) : glm::vec3(0.88f, 0.94f, 1.0f);
+    };
+
     for (float side : {-1.0f, 1.0f}) {
         parentTransform_ = glm::translate(glm::mat4(1), {side * 12.0f, 0, -14.5f});
         box({0, 7.8f, 0}, {20, 15.8f, 3.0f}, wall);
@@ -1427,9 +1699,13 @@ void Renderer::drawLectureBlocks(const glm::mat4& vp) {
             for (int floor = 0; floor < 3; ++floor) {
                 const float y = 2.45f + floor * 4.6f;
                 for (float pane : {-1.28f, 1.28f}) {
+                    const float ew = winLight(side, bay, static_cast<float>(floor), pane);
+                    const glm::vec3 wc = winColor(side, bay, static_cast<float>(floor), pane);
                     box({bay + pane, y, 1.57f}, {2.22f, 2.45f, 0.12f}, frame);
-                    box({bay + pane, y, 1.66f}, {2.05f, 2.27f, 0.055f}, glass);
-                    box({bay + pane, y, 1.71f}, {0.045f, 2.27f, 0.03f}, {0.79f, 0.84f, 0.82f});
+                    // Kính cửa sổ phát sáng ban đêm
+                    box({bay + pane, y, 1.66f}, {2.05f, 2.27f, 0.055f},
+                        nightMode_ && ew > 0.0f ? wc : glass, ew);
+                    box({bay + pane, y, 1.71f}, {0.045f, 2.27f, 0.03f}, {0.79f * wb, 0.84f * wb, 0.82f * wb});
                     box({bay + pane, y - 1.25f, 1.72f}, {2.4f, 0.09f, 0.30f}, cream);
                 }
             }
@@ -1438,6 +1714,8 @@ void Renderer::drawLectureBlocks(const glm::mat4& vp) {
     }
     parentTransform_ = previous;
 }
+
+
 
 void Renderer::drawStudents(const glm::mat4& vp) {
     const auto previous = parentTransform_;

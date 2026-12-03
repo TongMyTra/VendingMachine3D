@@ -131,6 +131,7 @@ void performAction(GLFWwindow* window, int key) {
     if (key == GLFW_KEY_X) { state->options->xray = !state->options->xray; return; }
     if (key == GLFW_KEY_Z) { state->options->wireframe = !state->options->wireframe; return; }
     if (key == GLFW_KEY_V) { state->options->cinematic = !state->options->cinematic; return; }
+    if (key == GLFW_KEY_N) { state->options->nightMode = !state->options->nightMode; return; }
     if (key == GLFW_KEY_C && !state->staff->active() && !state->cash->active() && !state->animation->active() && !state->drink->opening()) {
         if (state->drink->inspecting()) state->drink->toggleInspect();
         state->camera->toggleExternal();
@@ -254,15 +255,25 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
 ImFont* loadVietnameseFont() {
     ImGuiIO& io = ImGui::GetIO();
     const ImWchar* glyphRanges = io.Fonts->GetGlyphRangesVietnamese();
-    ImFont* font = io.Fonts->AddFontFromFileTTF(
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 17.0f, nullptr,
-        glyphRanges);
-    if (!font) {
-        font = io.Fonts->AddFontFromFileTTF(
-            "/System/Library/Fonts/Supplemental/Arial.ttf", 17.0f, nullptr,
-            glyphRanges);
+    const char* fontCandidates[] = {
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/segoeui.ttf",
+        "C:/Windows/Fonts/tahoma.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/Library/Fonts/Arial Unicode.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    };
+
+    for (const char* path : fontCandidates) {
+        FILE* f = std::fopen(path, "rb");
+        if (f) {
+            std::fclose(f);
+            ImFont* font = io.Fonts->AddFontFromFileTTF(path, 17.0f, nullptr, glyphRanges);
+            if (font) return font;
+        }
     }
-    return font;
+    return io.Fonts->AddFontDefault();
 }
 
 std::string money(float amount) {
@@ -388,6 +399,8 @@ void drawContextHints(const AppState& state) {
     ImGui::Separator();
     ImGui::TextUnformatted("[Z] Solid / Wireframe  [X] X-Ray");
     ImGui::TextUnformatted("[V] Bật / tắt camera điện ảnh");
+    ImGui::TextColored(state.options->nightMode ? ImVec4(0.35f, 0.65f, 1.0f, 1.0f) : ImVec4(0.85f, 0.55f, 0.15f, 1.0f),
+                       "%s", state.options->nightMode ? "[N] Chế độ: Ban Đêm (Night Mode)" : "[N] Chế độ: Ban Ngày (Day Mode)");
     ImGui::End();
     ImGui::PopStyleVar(2);
 }

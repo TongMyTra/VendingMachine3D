@@ -51,6 +51,7 @@ private:
     GLuint activeTexture_{};
     bool suppressGeometry_{};
     bool wireframe_{};
+    bool nightMode_{false};
     glm::mat4 parentTransform_{1.0f};
     void drawHeldDrink(const glm::mat4& vp, const Camera& camera, const HeldDrink& drink);
     void drawPressHand(const glm::mat4& vp, const Camera& camera, const Animation& animation);
@@ -68,9 +69,40 @@ private:
     GLint mvpLocation_{};
     GLint modelLocation_{};
     GLint colorLocation_{};
-    GLint lightLocation_{};
     GLint opacityLocation_{};
     GLint emissiveLocation_{};
+    GLint nightLocation_{};
+
+    struct DirLightLocations {
+        GLint direction{};
+        GLint ambient{};
+        GLint diffuse{};
+        GLint specular{};
+    } dirLightLoc_;
+
+    struct PointLightLocations {
+        GLint position{};
+        GLint ambient{};
+        GLint diffuse{};
+        GLint specular{};
+        GLint constant{};
+        GLint linear{};
+        GLint quadratic{};
+    } pointLightLoc_;
+
+    struct SpotLightLocations {
+        GLint position{};
+        GLint direction{};
+        GLint ambient{};
+        GLint diffuse{};
+        GLint specular{};
+        GLint constant{};
+        GLint linear{};
+        GLint quadratic{};
+        GLint cutOff{};
+        GLint outerCutOff{};
+        GLint intensity{};
+    } spotLightLoc_;
     GLint roundedFirst_{};
     GLint roundedCount_{};
     GLint sphereFirst_{};
